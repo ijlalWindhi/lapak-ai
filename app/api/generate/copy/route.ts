@@ -25,6 +25,16 @@ function normalizeCopyOutput(value: CopyOutput): CopyOutput {
   };
 }
 
+function parseCopyOutput(content: string) {
+  const output = normalizeCopyOutput(parseJsonObject<CopyOutput>(content));
+
+  if (output.captions.length < 1 || !output.description || output.hashtags.length < 1) {
+    throw new Error("Format konten belum lengkap.");
+  }
+
+  return output;
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -38,6 +48,9 @@ export async function POST(request: Request) {
       json: true,
       temperature: 0.82,
       maxTokens: 1000,
+      validateContent: (content) => {
+        parseCopyOutput(content);
+      },
       messages: [
         {
           role: "system",
@@ -65,17 +78,10 @@ Format JSON wajib:
 
     let output: CopyOutput;
     try {
-      output = normalizeCopyOutput(parseJsonObject<CopyOutput>(result.content));
+      output = parseCopyOutput(result.content);
     } catch {
       return NextResponse.json(
         { error: "AI belum mengembalikan JSON yang valid. Coba lagi ya." },
-        { status: 502 },
-      );
-    }
-
-    if (output.captions.length < 1 || !output.description || output.hashtags.length < 1) {
-      return NextResponse.json(
-        { error: "AI belum mengembalikan format konten yang lengkap. Coba lagi ya." },
         { status: 502 },
       );
     }

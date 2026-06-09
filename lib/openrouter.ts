@@ -29,6 +29,8 @@ type ChatOptions = {
   fallbacks?: string[];
   temperature?: number;
   maxTokens?: number;
+  requestTimeoutMs?: number;
+  validateContent?: (content: string, result: ChatResult) => void;
 };
 
 export type ChatResult = {
@@ -105,14 +107,46 @@ function responseFormatMayBeUnsupported(message: string) {
   return /response_format|json_object|structured|schema/i.test(message);
 }
 
+function openRouterTimeoutMs(value?: number) {
+  const configured = value ?? Number(process.env.OPENROUTER_TIMEOUT_MS);
+  return Number.isFinite(configured) && configured > 0 ? configured : 30_000;
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function isAbortError(error: unknown) {
+  return error instanceof DOMException
+    ? error.name === "AbortError"
+    : error instanceof Error && error.name === "AbortError";
+}
+
+function validateChatResult(options: ChatOptions, result: ChatResult) {
+  try {
+    options.validateContent?.(result.content, result);
+  } catch (validationError) {
+    throw new OpenRouterError(
+      errorMessage(validationError) || "Respons AI belum sesuai format.",
+      {
+        status: 502,
+        model: result.model,
+        code: "bad_response",
+        details: errorMessage(validationError),
+      },
+    );
+  }
+}
+
 async function callModel({
   model,
   messages,
   json,
   temperature,
   maxTokens,
+  requestTimeoutMs,
 }: Required<Pick<ChatOptions, "model" | "messages">> &
-  Pick<ChatOptions, "json" | "temperature" | "maxTokens">): Promise<ChatResult> {
+  Pick<ChatOptions, "json" | "temperature" | "maxTokens" | "requestTimeoutMs">): Promise<ChatResult> {
   const apiKey = process.env.OPENROUTER_API_KEY;
 
   if (!apiKey) {
@@ -133,16 +167,37 @@ async function callModel({
     body.response_format = { type: "json_object" };
   }
 
-  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": getReferer(),
-      "X-Title": "Lapak.AI",
-    },
-    body: JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), openRouterTimeoutMs(requestTimeoutMs));
+  let response: Response;
+
+  try {
+    response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": getReferer(),
+        "X-Title": "Lapak.AI",
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    throw new OpenRouterError(
+      isAbortError(error)
+        ? "OpenRouter terlalu lama merespons. Mencoba model lain."
+        : "OpenRouter tidak bisa dihubungi. Mencoba model lain.",
+      {
+        status: isAbortError(error) ? 504 : 502,
+        model,
+        code: "api_error",
+        details: errorMessage(error),
+      },
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
 
   if (!response.ok) {
     const message = await readOpenRouterError(response);
@@ -193,7 +248,9 @@ export async function chat(options: ChatOptions): Promise<ChatResult> {
 
   for (const model of models) {
     try {
-      return await callModel({ ...options, model });
+      const result = await callModel({ ...options, model });
+      validateChatResult(options, result);
+      return result;
     } catch (error) {
       if (!(error instanceof OpenRouterError)) throw error;
 
@@ -203,7 +260,9 @@ export async function chat(options: ChatOptions): Promise<ChatResult> {
         responseFormatMayBeUnsupported(error.message)
       ) {
         try {
-          return await callModel({ ...options, model, json: false });
+          const result = await callModel({ ...options, model, json: false });
+          validateChatResult(options, result);
+          return result;
         } catch (retryError) {
           if (!(retryError instanceof OpenRouterError)) throw retryError;
           failures.push(`${model}: ${retryError.message}`);
@@ -216,6 +275,8 @@ export async function chat(options: ChatOptions): Promise<ChatResult> {
         error.status === 404 ||
         error.status === 429 ||
         error.status === 502 ||
+        error.status === 504 ||
+        (typeof error.status === "number" && error.status >= 500) ||
         error.code === "bad_response"
       ) {
         failures.push(`${model}: ${error.message}`);
@@ -233,6 +294,20 @@ export async function chat(options: ChatOptions): Promise<ChatResult> {
       code: "rate_limit",
       details: failures,
     });
+  }
+
+  const hitBadResponse = failures.some((failure) =>
+    /kosong|format|json|valid|lengkap|respons/i.test(failure),
+  );
+  if (hitBadResponse) {
+    throw new OpenRouterError(
+      "AI belum mengembalikan format konten yang sesuai. Coba lagi ya.",
+      {
+        status: 502,
+        code: "bad_response",
+        details: failures,
+      },
+    );
   }
 
   throw new OpenRouterError(
