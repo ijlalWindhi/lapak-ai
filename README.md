@@ -1,36 +1,81 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lapak.AI
 
-## Getting Started
+Lapak.AI adalah MVP SaaS berbahasa Indonesia untuk pemilik toko online dan UMKM. Aplikasi ini punya 3 alat AI:
 
-First, run the development server:
+- AI Copywriter untuk caption, deskripsi produk, dan hashtag.
+- AI Balas Chat untuk membalas calon pembeli sebagai admin toko.
+- AI Foto Produk ke Listing untuk menganalisis foto produk dan membuat listing marketplace.
+
+Semua panggilan AI berjalan di Route Handler server-side (`app/api/...`) memakai OpenRouter. API key tidak memakai prefix `NEXT_PUBLIC` dan tidak dikirim ke client.
+
+## Cara Mendapat API Key OpenRouter
+
+1. Buka [OpenRouter Keys](https://openrouter.ai/keys).
+2. Login atau buat akun OpenRouter.
+3. Buat API key baru.
+4. Salin key tersebut ke file `.env.local`.
+
+## Setup Lokal
+
+Buat file `.env.local` dari `.env.example`:
+
+```bash
+cp .env.example .env.local
+```
+
+Isi key OpenRouter:
+
+```env
+OPENROUTER_API_KEY=isi_api_key_openrouter
+OPENROUTER_TEXT_MODEL=meta-llama/llama-3.3-70b-instruct:free
+OPENROUTER_VISION_MODEL=nvidia/nemotron-nano-12b-v2-vl:free
+OPENROUTER_TEXT_FALLBACKS=openai/gpt-oss-20b:free,qwen/qwen3-next-80b-a3b-instruct:free,openrouter/free
+```
+
+Install dependency:
+
+```bash
+npm install
+```
+
+Jalankan development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Landing page: `http://localhost:3000`
+- Dashboard demo: `http://localhost:3000/app`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Model OpenRouter
 
-## Learn More
+Model default bisa diganti kapan saja lewat ENV karena daftar model gratis OpenRouter sering berubah. Default vision disesuaikan ke model vision gratis yang tersedia saat verifikasi.
 
-To learn more about Next.js, take a look at the following resources:
+- `OPENROUTER_TEXT_MODEL`: model utama untuk copywriter dan balas chat.
+- `OPENROUTER_VISION_MODEL`: model utama untuk analisis foto produk.
+- `OPENROUTER_TEXT_FALLBACKS`: daftar fallback comma-separated bila model utama 400/404/429.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Jika kuota model gratis penuh, aplikasi menampilkan pesan ramah: "Kuota gratis sedang penuh, coba lagi sebentar ya."
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Deploy ke Vercel
 
-## Deploy on Vercel
+1. Push project ke GitHub/GitLab.
+2. Import repository di Vercel.
+3. Tambahkan Environment Variables:
+   - `OPENROUTER_API_KEY`
+   - `OPENROUTER_TEXT_MODEL`
+   - `OPENROUTER_VISION_MODEL`
+   - `OPENROUTER_TEXT_FALLBACKS`
+4. Deploy.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Tidak ada database, login, atau pembayaran di MVP ini. TODO fase berikutnya: tambah auth, database, billing, dan pembatasan kuota per user.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Perintah Verifikasi
+
+```bash
+npm run test
+npm run lint
+npm run build
+```
