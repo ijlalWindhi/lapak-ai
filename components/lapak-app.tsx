@@ -40,6 +40,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CopyButton } from "@/components/copy-button";
+import { MarkdownInline, MarkdownText } from "@/components/markdown-text";
 import { cn } from "@/lib/utils";
 
 type ToolId = "copywriter" | "chat" | "listing";
@@ -307,7 +308,7 @@ function CopywriterTool() {
                   <Badge>Caption {index + 1}</Badge>
                   <CopyButton text={caption} label="Salin caption" />
                 </div>
-                <p className="whitespace-pre-line text-sm leading-6 text-copy">{caption}</p>
+                <MarkdownText text={caption} className="text-sm leading-6 text-copy" />
               </article>
             ))}
             <article className="rounded-2xl bg-white p-4 shadow-sm">
@@ -315,7 +316,7 @@ function CopywriterTool() {
                 <Badge variant="navy">Deskripsi Produk</Badge>
                 <CopyButton text={output.description} label="Salin deskripsi" />
               </div>
-              <p className="text-sm leading-6 text-copy">{output.description}</p>
+              <MarkdownText text={output.description} className="text-sm leading-6 text-copy" />
             </article>
             <article className="rounded-2xl bg-white p-4 shadow-sm">
               <div className="mb-2 flex items-center justify-between gap-2">
@@ -512,7 +513,11 @@ function ChatTool() {
                   Balasan otomatis oleh Lapak.AI
                 </div>
               ) : null}
-              <p className="whitespace-pre-line">{message.content}</p>
+              {message.role === "assistant" ? (
+                <MarkdownText text={message.content} />
+              ) : (
+                <p className="whitespace-pre-line">{message.content}</p>
+              )}
               {message.role === "assistant" ? (
                 <div className="mt-3">
                   <CopyButton text={message.content} label="Salin balasan" />
@@ -748,21 +753,25 @@ function ListingTool() {
           <div className="space-y-4">
             <article className="rounded-2xl bg-white p-5 shadow-sm">
               <Badge variant="gold">Judul Listing</Badge>
-              <h3 className="mt-3 font-heading text-3xl font-semibold leading-tight text-ink">{output.title}</h3>
+              <h3 className="mt-3 font-heading text-3xl font-semibold leading-tight text-ink">
+                <MarkdownInline text={output.title} />
+              </h3>
             </article>
             <article className="rounded-2xl bg-white p-5 shadow-sm">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <Badge>Kategori</Badge>
                 <CopyButton text={output.category} label="Salin kategori" />
               </div>
-              <p className="font-semibold text-copy">{output.category}</p>
+              <p className="font-semibold text-copy">
+                <MarkdownInline text={output.category} />
+              </p>
             </article>
             <article className="rounded-2xl bg-white p-5 shadow-sm">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <Badge variant="navy">Deskripsi</Badge>
                 <CopyButton text={output.description} label="Salin deskripsi" />
               </div>
-              <p className="whitespace-pre-line text-sm leading-6 text-copy">{output.description}</p>
+              <MarkdownText text={output.description} className="text-sm leading-6 text-copy" />
             </article>
             <article className="rounded-2xl bg-white p-5 shadow-sm">
               <Badge variant="teal">Tips Foto</Badge>
@@ -772,7 +781,9 @@ function ListingTool() {
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-card-tint text-xs font-bold text-deep-teal">
                       {index + 1}
                     </span>
-                    <span>{tip}</span>
+                    <span>
+                      <MarkdownInline text={tip} />
+                    </span>
                   </li>
                 ))}
               </ol>
