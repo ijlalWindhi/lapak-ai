@@ -809,7 +809,7 @@ export function LapakApp() {
               <ArrowLeft className="h-4 w-4" />
               Landing
             </Link>
-            <Badge variant="gold">Mode Demo</Badge>
+            {/* <Badge variant="gold">Mode Demo</Badge> */}
           </div>
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-white">
